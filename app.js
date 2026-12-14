@@ -46,6 +46,18 @@
     { x: 25, y: 96.8 }, { x: 75, y: 96.8 },
   ];
 
+  // Sticker spots on the full-screen player body: side gutters, the gap
+  // between the display and the wheel, the space beside the wheel, and the
+  // bottom band under the controls.
+  var FULL_STICKER_SPOTS = [
+    { x: 5, y: 13 }, { x: 5, y: 21 }, { x: 5, y: 29 }, { x: 5, y: 37 }, { x: 5, y: 45 },
+    { x: 95, y: 13 }, { x: 95, y: 21 }, { x: 95, y: 29 }, { x: 95, y: 37 }, { x: 95, y: 45 },
+    { x: 20, y: 48.3 }, { x: 80, y: 48.3 }, { x: 50, y: 48.3 },
+    { x: 5.5, y: 58 }, { x: 5.5, y: 68 }, { x: 5.5, y: 78 },
+    { x: 94.5, y: 58 }, { x: 94.5, y: 68 }, { x: 94.5, y: 78 },
+    { x: 50, y: 98.6 },
+  ];
+
   var THEMES = [
     { id: "classic", name: "Classic", bg: "#eceff1", text: "#1f2933", sub: "#52606d", accent: "#6b7785", track: "#c5ccd3", headerBg: "#cfd5db", headerText: "#33404d", labelBg: "transparent", border: "2px solid #9aa5b1", deco: "♪", glow: false, darkScreen: false },
     { id: "kitty", name: "Cute Kitty", bg: "linear-gradient(180deg,#fff0f6,#ffd3e6)", text: "#8a2a5c", sub: "#b5527f", accent: "#ff6fa8", track: "#ffc2dc", headerBg: "#ffc2dc", headerText: "#8a2a5c", labelBg: "transparent", border: "2px dashed #ff8fbd", deco: "🎀", glow: false, darkScreen: false },
@@ -301,9 +313,10 @@
     return '<div class="pod-top"></div>';
   }
 
-  function stickersHtml() {
+  function stickersHtml(full) {
     return S.stickers.map(function (s) {
-      var spot = STICKER_SPOTS[s.slot] || STICKER_SPOTS[0];
+      var spots = full ? FULL_STICKER_SPOTS : STICKER_SPOTS;
+      var spot = spots[s.slot] || spots[0];
       var style = "left:" + spot.x + "%;top:" + spot.y + "%;--rot:" + s.rot + "deg";
       return '<button type="button" class="sticker" style="' + style + '" data-action="remove-sticker" data-id="' +
         s.id + '" aria-label="Remove ' + esc(emojiName(s.e)) + ' sticker">' + s.e + "</button>";
@@ -331,9 +344,11 @@
     var style = "--pod-color:" + c.hex + ";";
     return '<div class="pod' + (preview ? " is-preview" : "") + '" data-dark="' + (c.dark ? "true" : "false") + '" style="' + style + '">' +
       topHtml() +
+      (preview ? "" : toolbarHtml()) +
       (preview ? previewScreenHtml() : screenHtml()) +
       '<div class="wheel-wrap">' + wheelHtml(!preview) + "</div>" +
-      stickersHtml() +
+      (preview ? "" : '<div class="pod-controls">' + actionsHtml() + "</div>") +
+      stickersHtml(!preview) +
       "</div>";
   }
 
@@ -543,14 +558,21 @@
     var pill = S.connected
       ? '<p class="mode-pill is-on">Connected</p>'
       : '<p class="mode-pill">Demo mode</p>';
-    return '<div class="shell player-shell"><header class="player-head"><h1 class="player-heading" tabindex="-1">Quinn\'s Pod</h1>' +
-      pill + "</header><div class=\"player-stage\">" + podHtml("player") + "</div>" + actionsHtml() + "</div>";
+    playerPill = pill;
+    return '<div class="shell player-shell"><div class="player-stage">' + podHtml("player") + "</div></div>";
+  }
+
+  var playerPill = "";
+  function toolbarHtml() {
+    return '<div class="pod-toolbar"><h1 class="player-heading" tabindex="-1">Quinn\'s Pod</h1>' + playerPill + "</div>";
   }
 
   function render(opts) {
     document.body.classList.toggle("is-player", S.step === 4);
     document.body.classList.toggle("is-picking", S.step !== 4);
+    paintBody();
     app.innerHTML = view() + '<p id="np-live" class="sr-only" aria-live="polite"></p>';
+    if (typeof maybeShowTip === "function") maybeShowTip();
     var live = document.getElementById("np-live");
     if (live && S.step === 4) live.textContent = announcement();
     bindCarousel();
@@ -1105,6 +1127,7 @@
     loadPod();
     lastTick = performance.now();
     render();
+    if (typeof maybeShowTip === "function") maybeShowTip();
     PodSpotify.finishRedirect().then(function (auth) {
       if (auth && auth.handled) {
         S.step = 4;
@@ -1205,6 +1228,54 @@
     wrap.replaceChildren();
     wrap.insertAdjacentHTML("afterbegin", demoCover({ title: "Music", artist: "", bg: "#d7dde6", fg: "#ffffff", ink: "#334" }, 0));
   }, true);
+
+  // Paint the whole page in the pod's body color (or the theme on the theme step).
+  function paintBody() {
+    var c = color();
+    var bg = c.hex;
+    var dark = !!c.dark;
+    if (S.step === 2) {
+      var t = theme();
+      bg = t.bg;
+      dark = !!t.darkScreen;
+    }
+    document.body.style.setProperty("--body-bg", bg);
+    document.body.classList.toggle("body-dark", dark);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", c.hex);
+  }
+
+  // One-time tip: add to the home screen for full-screen mode.
+  var TIP_KEY = "quinns-pod-homescreen-tip";
+  function maybeShowTip() {
+    if (document.querySelector(".hs-tip")) return;
+    var standalone = false;
+    try {
+      standalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
+    } catch (e) {}
+    var seen = false;
+    try { seen = localStorage.getItem(TIP_KEY) === "1"; } catch (e) {}
+    if (standalone || seen) return;
+    var tip = document.createElement("div");
+    tip.className = "hs-tip";
+    tip.setAttribute("role", "status");
+    tip.innerHTML = '<span>Add to Home Screen for full-screen mode.</span><button type="button">Got it</button>';
+    tip.querySelector("button").addEventListener("click", function () {
+      try { localStorage.setItem(TIP_KEY, "1"); } catch (e) {}
+      tip.remove();
+    });
+    document.body.appendChild(tip);
+  }
+
+  // No pinch zoom or double-tap zoom on the wheel (tap buttons still work).
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (name) {
+    document.addEventListener(name, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  document.addEventListener("touchmove", function (e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  // Double-tap zoom is off via touch-action: manipulation, so fast repeat taps still skip.
 
   if (!window.PodSpotify) {
     app.textContent = "This page didn't finish loading. Try refreshing.";

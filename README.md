@@ -1,5 +1,7 @@
 # Quinn's Pod
 
+**Add to Home Screen for full-screen mode.** On iPhone: open the page in Safari, tap Share, then **Add to Home Screen**. On Android: open the browser menu and tap **Add to Home screen** or **Install app**. The icon then opens the pod with no browser bars.
+
 A phone-friendly remote for Quinn. It controls whatever is already playing in the Spotify app. With no account, it plays pretend songs so the wheel still works (demo mode).
 
 There is no secret in this project. Sign-in stays in the browser.

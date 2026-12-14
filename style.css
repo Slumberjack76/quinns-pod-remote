@@ -855,3 +855,218 @@ body.is-player .app {
     transition: none !important;
   }
 }
+
+/* ==========================================================
+   FULL-SCREEN POD: the phone itself is the pod.
+   ========================================================== */
+html, body {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.14)),
+    var(--body-bg, #f2f2ee);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}
+
+.app,
+body.is-picking .app,
+body.is-player .app {
+  height: 100vh;
+  height: 100dvh;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell { width: 100%; margin: 0; }
+
+/* ---------- customize screens fill the screen ---------- */
+.pick {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.phone-bar { display: none; }
+
+body.body-dark .pick-title,
+body.body-dark .sticker-count,
+body.body-dark .engrave-count { color: #f4f4f6; }
+body.body-dark .hint,
+body.body-dark .car-label { color: rgba(255, 255, 255, 0.78); }
+body.body-dark .car-label.is-center { color: #fff; }
+body.body-dark .btn-ghost,
+body.body-dark .tiny-btn { color: #fff; border-color: rgba(255, 255, 255, 0.8); }
+body.body-dark .btn-primary { background: #fff; color: #1c1917; }
+body.body-dark .car-frame { border-color: #fff; }
+
+/* ---------- player fills the screen ---------- */
+.player-shell { position: relative; }
+
+.player-stage .pod {
+  --pod-w: 100vw;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+
+.player-stage .pod-top {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  flex: 0 0 auto;
+  height: clamp(30px, 6dvh, 54px);
+  padding: 0 16%;
+}
+
+.player-stage .engraving { font-size: clamp(13px, 4vw, 19px); }
+.player-stage .brand { font-size: clamp(10px, 3vw, 13px); }
+
+.player-stage .pod-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px 6px;
+  position: relative;
+  z-index: 3;
+}
+
+.pod-toolbar .player-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.55);
+}
+.pod[data-dark="true"] .pod-toolbar .player-heading { color: rgba(255, 255, 255, 0.7); }
+.pod-toolbar .mode-pill { font-size: 12px; padding: 2px 9px; }
+
+.player-stage .screen {
+  flex: 0 0 40%;
+  height: auto;
+  width: auto;
+  margin: 0 10%;
+  border-radius: 18px;
+}
+
+.player-stage .cover-wrap { height: 52%; max-width: 60%; }
+.player-stage .song-title { font-size: clamp(16px, 4.6vw, 22px); }
+.player-stage .song-artist { font-size: clamp(13px, 3.6vw, 16px); }
+.player-stage .screen-head { height: 26px; font-size: 12px; }
+.player-stage .status-line,
+.player-stage .open-link,
+.player-stage .times { font-size: 12px; }
+
+.player-stage .wheel-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0;
+  align-items: center;
+}
+
+.player-stage .wheel {
+  --wheel-d: min(76vw, 100%);
+  width: min(76vw, 92cqh);
+  height: min(76vw, 92cqh);
+  touch-action: manipulation;
+}
+
+@supports (width: 1cqh) {
+  .player-stage .wheel-wrap { container-type: size; }
+  .player-stage .wheel {
+    width: min(78cqw, 92cqh, 380px);
+    height: min(78cqw, 92cqh, 380px);
+  }
+}
+
+.player-stage .wheel-btn { touch-action: manipulation; font-size: clamp(14px, 4.4vw, 20px); }
+.player-stage .icon-play { border-width: 11px 0 11px 18px; }
+.player-stage .icon-pause { gap: 5px; }
+.player-stage .icon-pause i { width: 6px; height: 22px; }
+
+.player-stage .pod-controls {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 3;
+  padding: 4px 12px 2px;
+}
+
+.player-stage .actions { margin-top: 0; gap: 8px; }
+.player-stage .btn { height: 40px; border-radius: 14px; font-size: 15px; }
+.player-stage .legal { margin-top: 2px; }
+.player-stage .text-btn { padding: 2px 8px; font-size: 13px; }
+
+.pod[data-dark="true"] .pod-controls .btn-ghost { color: #fff; border-color: rgba(255, 255, 255, 0.8); }
+.pod[data-dark="true"] .pod-controls .btn-primary { background: #fff; color: #1c1917; }
+.pod[data-dark="true"] .pod-controls .legal,
+.pod[data-dark="true"] .pod-controls .text-btn { color: rgba(255, 255, 255, 0.75); }
+
+/* Stickers on the full-screen body: fixed-ish size so they fit the side borders. */
+.player-stage .sticker {
+  width: clamp(24px, 8vw, 36px);
+  height: clamp(24px, 8vw, 36px);
+  font-size: clamp(18px, 6vw, 27px);
+}
+
+/* ---------- home-screen tip ---------- */
+.hs-tip {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(4px + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 12px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.88);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+.hs-tip button {
+  border: none;
+  border-radius: 999px;
+  background: #fff;
+  color: #1c1917;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+}
+
+/* Short screens: tighten the customize screens so nothing scrolls. */
+@media (max-height: 700px) {
+  .pick-title { font-size: clamp(26px, 8vw, 36px); }
+  .pod.is-preview { --pod-w: 104px; width: 104px; }
+}
+
+/* On the player the tip would cover the engraving, so it waits for Customize. */
+body.is-player .hs-tip { display: none; }
