@@ -1070,3 +1070,35 @@ body.body-dark .car-frame { border-color: #fff; }
 
 /* On the player the tip would cover the engraving, so it waits for Customize. */
 body.is-player .hs-tip { display: none; }
+
+/* ---------- album-color glow behind the cover ---------- */
+.cover-wrap {
+  position: relative;
+  overflow: visible;
+}
+
+.cover-wrap .cover,
+.cover-wrap .cover-svg {
+  position: relative;
+  z-index: 1;
+  border-radius: 8px;
+}
+
+.cover-wrap::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -6%;
+  border-radius: 14px;
+  background: var(--glow, transparent);
+  filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: background-color 400ms ease, opacity 400ms ease;
+}
+
+.cover-wrap.has-glow::before { opacity: 0.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-wrap::before { transition: none; }
+}

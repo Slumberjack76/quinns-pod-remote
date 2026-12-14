@@ -374,7 +374,7 @@
     if (!hasTrack) {
       body = '<p class="empty-note">' + esc(S.status || "Start a song in Spotify first") + "</p>";
     } else if (S.connected && track.coverUrl) {
-      body = '<div class="cover-wrap"><img class="cover" alt="" draggable="false" referrerpolicy="no-referrer" src="' +
+      body = '<div class="cover-wrap"><img class="cover" alt="" draggable="false" crossorigin="anonymous" referrerpolicy="no-referrer" src="' +
         esc(track.coverUrl) + '"></div>' +
         '<div class="song-title">' + esc(track.title) + "</div>" +
         '<div class="song-artist">' + esc(track.artists) + "</div>";
@@ -576,6 +576,7 @@
     var live = document.getElementById("np-live");
     if (live && S.step === 4) live.textContent = announcement();
     bindCarousel();
+    updateCoverGlow();
     if (opts && opts.focus && keyboardNav) {
       var el = document.querySelector(opts.focus);
       if (el) el.focus();
@@ -1276,6 +1277,134 @@
     if (e.touches && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
   // Double-tap zoom is off via touch-action: manipulation, so fast repeat taps still skip.
+
+
+  // ---------- album-color glow around the cover ----------
+  // Samples the cover on a tiny canvas, picks a vivid color, and shows it
+  // as a soft glow behind the cover. Cached per image. Never throws.
+  var glowCache = {};
+  var glowToken = 0;
+  var lastGlow = "";
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var l = (max + min) / 2, h = 0, sat = 0;
+    if (max !== min) {
+      var d = max - min;
+      sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h, sat, l];
+  }
+
+  function dominantColor(data) {
+    try {
+      var buckets = {};
+      var best = null;
+      for (var i = 0; i < data.length; i += 4) {
+        var r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (a < 128) continue;
+        var hsl = rgbToHsl(r, g, b);
+        var sat = hsl[1], l = hsl[2];
+        if (l < 0.12 || l > 0.9 || sat < 0.22) continue; // skip near-black, near-white, gray
+        var key = Math.floor(hsl[0] * 12) + ":" + (l < 0.5 ? 0 : 1);
+        var bk = buckets[key] || (buckets[key] = { n: 0, r: 0, g: 0, b: 0, score: 0 });
+        bk.n++; bk.r += r; bk.g += g; bk.b += b;
+        bk.score += sat * (1 - Math.abs(l - 0.5));
+        if (!best || bk.score > best.score) best = bk;
+      }
+      if (!best) return null;
+      return [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function sampleImage(img) {
+    try {
+      var c = document.createElement("canvas");
+      c.width = 32; c.height = 32;
+      var ctx = c.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, 32, 32);
+      return dominantColor(ctx.getImageData(0, 0, 32, 32).data);
+    } catch (e) {
+      return null; // tainted canvas / CORS
+    }
+  }
+
+  function themeGlow() {
+    var accent = "";
+    try { accent = theme().accent || ""; } catch (e) {}
+    return accent ? accent : "#8a8f99";
+  }
+
+  function applyGlow(wrap, color) {
+    if (!wrap) return;
+    var value = color || themeGlow();
+    wrap.style.setProperty("--glow", value);
+    wrap.classList.add("has-glow");
+    lastGlow = value;
+  }
+
+  function updateCoverGlow() {
+    try {
+      if (S.step !== 4) return;
+      var wrap = document.querySelector(".player-stage .cover-wrap");
+      if (!wrap) return;
+      var token = ++glowToken;
+      // Keep the previous color while the new one is sampled, so it fades smoothly.
+      if (lastGlow) { wrap.style.setProperty("--glow", lastGlow); wrap.classList.add("has-glow"); }
+      var key, start;
+      var pic = wrap.querySelector("img.cover");
+      var svg = wrap.querySelector("svg.cover-svg");
+      if (pic) {
+        key = pic.getAttribute("src") || "";
+        start = function (done) {
+          var img = new Image();
+          img.crossOrigin = "anonymous";
+          img.referrerPolicy = "no-referrer";
+          img.onload = function () { done(sampleImage(img)); };
+          img.onerror = function () { done(null); };
+          img.src = key;
+        };
+      } else if (svg) {
+        key = "demo:" + S.demoIndex;
+        start = function (done) {
+          try {
+            var clone = svg.cloneNode(true);
+            clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            clone.setAttribute("width", "80");
+            clone.setAttribute("height", "80");
+            var text = new XMLSerializer().serializeToString(clone);
+            var img = new Image();
+            img.onload = function () { done(sampleImage(img)); };
+            img.onerror = function () { done(null); };
+            img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+          } catch (e) { done(null); }
+        };
+      } else {
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(glowCache, key)) {
+        applyGlow(wrap, glowCache[key]);
+        return;
+      }
+      start(function (rgb) {
+        try {
+          var color = rgb ? "rgb(" + rgb[0] + ", " + rgb[1] + ", " + rgb[2] + ")" : null;
+          glowCache[key] = color;
+          if (token !== glowToken) return;
+          var w = document.querySelector(".player-stage .cover-wrap");
+          applyGlow(w, color);
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
 
   if (!window.PodSpotify) {
     app.textContent = "This page didn't finish loading. Try refreshing.";
